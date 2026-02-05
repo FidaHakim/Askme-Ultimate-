@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Askme Pro v43 | Ultimate</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;500;700&family=Hind+Siliguri:wght@300;500;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root { --accent: #3b82f6; --bg: #050810; --card: rgba(255, 255, 255, 0.02); --border: rgba(255, 255, 255, 0.08); --text: #e2e8f0; }
+        .light-theme { --bg: #f8fafc; --card: rgba(255, 255, 255, 0.8); --border: rgba(0, 0, 0, 0.08); --text: #1e293b; }
+
+        body { font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif; background: var(--bg); color: var(--text); height: 100dvh; display: flex; flex-direction: column; overflow: hidden; transition: 0.4s; }
+        .frosted { background: var(--card); backdrop-filter: blur(20px); border: 1px solid var(--border); border-radius: 20px; }
+        
+        /* Bangladesh Flag CSS */
+        .bd-flag { width: 24px; height: 15px; background: #006a4e; position: relative; border-radius: 2px; display: inline-block; }
+        .bd-circle { width: 8px; height: 8px; background: #f42a41; border-radius: 50%; position: absolute; top: 50%; left: 45%; transform: translate(-50%, -50%); }
+
+        .msg-user { background: linear-gradient(135deg, #2563eb, #1d4ed8); color: white; align-self: flex-end; border-radius: 18px 18px 4px 18px; }
+        .msg-ai { background: var(--card); border: 1px solid var(--border); align-self: flex-start; border-radius: 18px 18px 18px 4px; }
+        
+        .voice-btn { font-size: 12px; color: var(--accent); cursor: pointer; margin-top: 8px; display: flex; align-items: center; gap: 5px; opacity: 0.7; }
+        .voice-btn:hover { opacity: 1; }
+    </style>
+</head>
+<body class="p-3 md:p-6 dark-theme" id="app-body">
+
+    <header class="h-20 frosted px-5 flex items-center justify-between shrink-0 mb-4">
+        <div class="flex items-center gap-3">
+            <div class="bd-flag"><div class="bd-circle"></div></div>
+            <div class="hidden sm:block">
+                <h1 class="text-xs font-bold tracking-widest text-blue-500 uppercase">Askme Pro</h1>
+                <p class="text-[9px] opacity-50 font-bold">Dev: FidaHakim</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+            <select id="model-select" class="bg-transparent text-[10px] font-bold border border-white/10 rounded px-2 py-1 outline-none">
+                <option value="google/gemini-2.0-flash-001" class="bg-slate-900">Gemini 2.0</option>
+                <option value="deepseek/deepseek-r1" class="bg-slate-900">DeepSeek R1</option>
+            </select>
+            <div class="h-6 w-[1px] bg-white/10"></div>
+            <button onclick="toggleEngine()" id="engine-status" class="text-[9px] font-bold text-green-400 bg-green-400/10 px-2 py-1 rounded">ONLINE</button>
+            <button onclick="toggleTheme()" class="w-8 h-8 frosted flex items-center justify-center"><i id="t-icon" class="fas fa-moon text-blue-400"></i></button>
+        </div>
+    </header>
+
+    <main class="flex-1 flex flex-col overflow-hidden frosted">
+        <div id="chat-box" class="flex-1 overflow-y-auto p-5 space-y-6 scroll-smooth">
+            <div class="msg-ai p-4 max-w-[85%]">
+                হ্যালো **Askme**! <br>
+                আমি সব ফিচার নিয়ে প্রস্তুত। <br>
+                - **Media:** ফাইল বা ছবি দিতে ক্লিপ আইকন চাপুন। <br>
+                - **Voice:** আমার উত্তরের নিচে স্পিকার আইকন চাপুন। <br>
+                - **DeepSeek:** উপরে মডেল চেঞ্জ করুন।
+            </div>
+        </div>
+
+        <footer class="p-4 border-t border-white/5 bg-black/5">
+            <div class="flex items-end gap-2 max-w-5xl mx-auto">
+                <button onclick="document.getElementById('file-input').click()" class="w-12 h-12 frosted flex items-center justify-center hover:bg-white/5 transition-all">
+                    <i class="fas fa-paperclip opacity-50"></i>
+                </button>
+                <input type="file" id="file-input" class="hidden" onchange="handleFile(this)">
+
+                <div class="flex-1 relative">
+                    <textarea id="u-input" rows="1" class="w-full bg-white/5 border border-white/10 p-4 pr-12 rounded-2xl outline-none focus:border-blue-500 text-sm resize-none" placeholder="Type here..." oninput="autoResize(this)" onkeydown="if(event.key==='Enter' && !event.shiftKey){ event.preventDefault(); handleSend(); }"></textarea>
+                </div>
+
+                <button onclick="handleSend()" class="w-12 h-12 bg-blue-600 rounded-2xl flex items-center justify-center text-white shadow-lg shadow-blue-600/20">
+                    <i class="fas fa-arrow-up"></i>
+                </button>
+            </div>
+        </footer>
+    </main>
+
+    <script>
+        const API_KEY = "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";
+        let isOnline = true;
+
+        function toggleTheme() {
+            const b = document.getElementById('app-body');
+            const i = document.getElementById('t-icon');
+            const isDark = b.classList.contains('dark-theme');
+            b.classList.toggle('dark-theme', !isDark);
+            b.classList.toggle('light-theme', isDark);
+            i.className = isDark ? 'fas fa-sun text-orange-400' : 'fas fa-moon text-blue-400';
+        }
+
+        function toggleEngine() {
+            isOnline = !isOnline;
+            const btn = document.getElementById('engine-status');
+            btn.innerText = isOnline ? "ONLINE" : "OFFLINE";
+            btn.className = isOnline ? "text-[9px] font-bold text-green-400 bg-green-400/10 px-2 py-1 rounded" : "text-[9px] font-bold text-slate-400 bg-white/5 px-2 py-1 rounded";
+        }
+
+        function autoResize(el) {
+            el.style.height = 'auto';
+            el.style.height = el.scrollHeight + 'px';
+        }
+
+        function speakText(text) {
+            const speech = new SpeechSynthesisUtterance(text);
+            speech.lang = 'bn-BD'; // Supports Bengali
+            window.speechSynthesis.speak(speech);
+        }
+
+        function handleFile(input) {
+            if (input.files && input.files[0]) {
+                addUI('user', `Uploaded File: **${input.files[0].name}**`);
+                setTimeout(() => addUI('ai', "ফাইলটি পাওয়া গেছে। আমি এটি বিশ্লেষণ করছি (Simulated)..."), 800);
+            }
+        }
+
+        async function handleSend() {
+            const input = document.getElementById('u-input');
+            const msg = input.value.trim();
+            if (!msg) return;
+
+            addUI('user', msg);
+            input.value = '';
+            input.style.height = 'auto';
+
+            if (isOnline) {
+                const ai = addUI('ai', '<i class="fas fa-circle-notch animate-spin"></i>');
+                try {
+                    const model = document.getElementById('model-select').value;
+                    const res = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+                        method: "POST",
+                        headers: { "Authorization": `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+                        body: JSON.stringify({ model: model, messages: [{role:"user", content: msg}] })
+                    });
+                    const data = await res.json();
+                    const aiMsg = data.choices[0].message.content;
+                    ai.innerHTML = marked.parse(aiMsg) + `<div class="voice-btn" onclick="speakText(\`${aiMsg.replace(/[`']/g, "")}\`)"><i class="fas fa-volume-up"></i> Listen</div>`;
+                } catch(e) { ai.innerHTML = "Offline Error."; }
+            } else {
+                // Local Math/Logic
+                const result = msg.match(/[0-9\+\-\*\/]+/) ? eval(msg) : "অফলাইন মুড: হাই! কেমন আছেন?";
+                addUI('ai', `<span class="text-[9px] opacity-40 font-bold uppercase">Offline Result</span><br>${result}`);
+            }
+        }
+
+        function addUI(role, text) {
+            const d = document.createElement('div');
+            d.className = `p-4 max-w-[85%] msg-${role} prose ${role==='user'?'prose-invert':''} transition-all text-sm`;
+            d.innerHTML = role === 'user' ? text : marked.parse(text);
+            const box = document.getElementById('chat-box');
+            box.appendChild(d);
+            box.scrollTop = box.scrollHeight;
+            return d;
+        }
+    </script>
+</body>
+</html>
